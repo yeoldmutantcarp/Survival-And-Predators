@@ -64,5 +64,6 @@ new_harvest_and_craft = """  await expect.poll(async () => {
 replace_once("project/survival-predators/tests/e2e/game.spec.ts", old_harvest_and_craft, new_harvest_and_craft)
 replace_once("project/survival-predators/tests/e2e/game.spec.ts", "await page.keyboard.press('tab');", "await page.keyboard.press('Tab');")
 replace_once("project/survival-predators/tests/e2e/game.spec.ts", "await page.keyboard.press('tab');", "await page.keyboard.press('Tab');")
+replace_once("project/survival-predators/tests/e2e/game.spec.ts", "await page.keyboard.press('escape');", "await page.keyboard.press('Escape');")
 
 print("Updated combat progression and browser acceptance assertions.")
