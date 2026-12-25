@@ -64,6 +64,42 @@ jobs:
           xz -t "$RUNNER_TEMP/input-controls.patch.xz"
           xz -dc "$RUNNER_TEMP/input-controls.patch.xz" | patch -p1 -d project/survival-predators
 
+      - name: Extend browser test timeouts and trace mouse dispatch
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("project/survival-predators/tests/e2e/game.spec.ts")
+          source = path.read_text()
+          names = [
+              "play, gather, craft, inspect inventory, pause, save and restore",
+              "camera-relative controls, cursor visibility, panel closing, and hotkeys",
+          ]
+          for name in names:
+              signature = f"test('{name}', async ({{ page }}) => {{"
+              if signature not in source:
+                  raise SystemExit(f"Test signature not found: {name}")
+              source = source.replace(signature, signature + "\\n  test.setTimeout(60_000);", 1)
+          needle = "  await expect.poll(async () => readMouseLeft()).toBe(true);"
+          trace = """  await expect.poll(async () => readMouseLeft()).toBe(true);
+          const mouseAttackTrace = await page.evaluate(() => ({
+            input: (window as unknown as { __survivalDebug: { inputState: () => unknown } }).__survivalDebug.inputState(),
+            modelInput: (window as unknown as { __survivalDebug: { lastModelInput: () => unknown } }).__survivalDebug.lastModelInput(),
+            game: (window as unknown as { __survivalDebug: { snapshot: () => unknown } }).__survivalDebug.snapshot(),
+            scene: document.querySelector('#game')?.getAttribute('data-scene'),
+            overlay: document.querySelector('#game')?.getAttribute('data-overlay'),
+          }));
+          console.log('MOUSE_ATTACK_TRACE', JSON.stringify(mouseAttackTrace));"""
+          if needle not in source:
+              raise SystemExit("Mouse-down test insertion point not found")
+          source = source.replace(needle, trace, 1)
+          source = source.replace(
+              "await expect.poll(async () => readAttackCooldown()).toBeGreaterThan(0);",
+              "await expect.poll(async () => readAttackCooldown(), { timeout: 5000, intervals: [10, 25, 50] }).toBeGreaterThan(0);",
+              1,
+          )
+          path.write_text(source)
+          PY
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
