@@ -87,6 +87,7 @@ jobs:
             input: (window as unknown as { __survivalDebug: { inputState: () => unknown } }).__survivalDebug.inputState(),
             modelInput: (window as unknown as { __survivalDebug: { lastModelInput: () => unknown } }).__survivalDebug.lastModelInput(),
             dispatch: (window as unknown as { __survivalDebug: { lastInputDebug: () => unknown } }).__survivalDebug.lastInputDebug(),
+            lastPointerEdge: (window as unknown as { __survivalDebug: { lastPointerEdge: () => unknown } }).__survivalDebug.lastPointerEdge(),
             game: (window as unknown as { __survivalDebug: { snapshot: () => unknown } }).__survivalDebug.snapshot(),
             scene: document.querySelector('#game')?.getAttribute('data-scene'),
             overlay: document.querySelector('#game')?.getAttribute('data-overlay'),
@@ -106,11 +107,14 @@ jobs:
           if "let lastInputDebug =" not in main:
               if marker not in main:
                   raise SystemExit("Main input debug declaration marker missing")
-              main = main.replace(
-                  marker,
-                  marker + chr(10) + "let lastInputDebug: { branch: string; state: string; leftPressed: boolean; mouseLeft: boolean; overlays: { inventory: boolean; crafting: boolean; journal: boolean; progression: boolean } } = { branch: 'init', state: 'main-menu', leftPressed: false, mouseLeft: false, overlays: { inventory: false, crafting: false, journal: false, progression: false } };",
-                  1,
-              )
+              main = main.replace(marker, marker + chr(10) + "let lastInputDebug: { branch: string; state: string; leftPressed: boolean; mouseLeft: boolean; overlays: { inventory: boolean; crafting: boolean; journal: boolean; progression: boolean } } = { branch: 'init', state: 'main-menu', leftPressed: false, mouseLeft: false, overlays: { inventory: false, crafting: false, journal: false, progression: false } };", 1)
+          edge_marker = "let lastInputDebug:"
+          if "let pointerEdgeCount =" not in main:
+              pos = main.find(edge_marker)
+              if pos < 0:
+                  raise SystemExit("Input debug declaration not found")
+              line_end = main.find(chr(10), pos)
+              main = main[:line_end+1] + "let pointerEdgeCount = 0;" + chr(10) + "let lastPointerEdgeSnapshot: unknown = null;" + chr(10) + main[line_end+1:]
           tick_marker = "  const state = states.current;" + chr(10) + "  canvas.dataset.scene = state;"
           tick_update = """  const state = states.current;
           lastInputDebug = {
@@ -120,16 +124,20 @@ jobs:
             mouseLeft: snapshot.mouseLeft,
             overlays: { inventory: overlays.inventory, crafting: overlays.crafting, journal: overlays.journal, progression: overlays.progression },
           };
+          if (snapshot.leftPressed) {
+            pointerEdgeCount++;
+            lastPointerEdgeSnapshot = { ...lastInputDebug, mouseX: snapshot.mouseX, mouseY: snapshot.mouseY };
+          }
           canvas.dataset.scene = state;"""
-          if "lastInputDebug = {" not in main:
+          if "if (snapshot.leftPressed) {" not in main:
               if tick_marker not in main:
                   raise SystemExit("Main fixed-step debug insertion point missing")
               main = main.replace(tick_marker, tick_update, 1)
-          debug_marker = "    lastModelInput: () => ({ ...lastModelInput }),"
-          if "lastInputDebug: () =>" not in main:
-              if debug_marker not in main:
-                  raise SystemExit("Main debug surface marker missing")
-              main = main.replace(debug_marker, debug_marker + chr(10) + "    lastInputDebug: () => ({ ...lastInputDebug, overlays: { ...lastInputDebug.overlays } }),", 1)
+          debug_marker = "    lastInputDebug: () => ({ ...lastInputDebug, overlays: { ...lastInputDebug.overlays } }),"
+          if debug_marker not in main:
+              raise SystemExit("Main lastInputDebug accessor marker missing")
+          if "lastPointerEdge: () =>" not in main:
+              main = main.replace(debug_marker, debug_marker + chr(10) + "    lastPointerEdge: () => ({ count: pointerEdgeCount, last: lastPointerEdgeSnapshot }),", 1)
           main_path.write_text(main)
           PY
 
