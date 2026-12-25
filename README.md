@@ -4,13 +4,13 @@ A procedural, 2D top-down survival game built with TypeScript 5, Vite, and the H
 
 ## Play
 
-Once the GitHub Pages workflow completes, play here:
+After the GitHub Pages workflow completes, play here:
 
-**https://yeoldmutantcarp.github.io/Survival-Predators/**
+**https://yeoldmutantcarp.github.io/Survival-And-Predators/**
 
 ## Source code
 
-The complete Vite project is included in [Survival-and-Predators-source.zip](./Survival-and-Predators-source.zip). Extract the archive; the project is in the `survival-predators/` folder.
+The complete Vite project will be available as [Survival-and-Predators-source.zip](https://yeoldmutantcarp.github.io/Survival-And-Predators/Survival-and-Predators-source.zip) after the first successful deployment.
 
 ## Run locally
 
@@ -55,7 +55,7 @@ npx playwright install chromium
 
 ## Automatic publishing
 
-Every push to `main` runs the workflow in `.github/workflows/pages.yml`. It extracts the source archive, installs the development dependencies, runs the production build, and deploys the `dist/` output to GitHub Pages.
+Every push to `main` runs the workflow in `.github/workflows/pages.yml`. It reassembles the source archive, installs dependencies, runs the production build, and deploys the `dist/` output to GitHub Pages.
 
 ## Game scope
 
