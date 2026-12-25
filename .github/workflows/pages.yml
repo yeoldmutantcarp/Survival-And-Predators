@@ -80,37 +80,40 @@ jobs:
                   raise SystemExit(f"Test signature not found: {name}")
               source = source.replace(signature, signature + chr(10) + "  test.setTimeout(60_000);", 1)
           needle = "  await expect.poll(async () => readMouseLeft()).toBe(true);"
+          if needle not in source:
+              raise SystemExit("Mouse-down test insertion point not found")
           trace = """  await expect.poll(async () => readMouseLeft()).toBe(true);
           const mouseAttackTrace = await page.evaluate(() => ({
             input: (window as unknown as { __survivalDebug: { inputState: () => unknown } }).__survivalDebug.inputState(),
             modelInput: (window as unknown as { __survivalDebug: { lastModelInput: () => unknown } }).__survivalDebug.lastModelInput(),
+            dispatch: (window as unknown as { __survivalDebug: { lastInputDebug: () => unknown } }).__survivalDebug.lastInputDebug(),
             game: (window as unknown as { __survivalDebug: { snapshot: () => unknown } }).__survivalDebug.snapshot(),
             scene: document.querySelector('#game')?.getAttribute('data-scene'),
             overlay: document.querySelector('#game')?.getAttribute('data-overlay'),
           }));
           console.log('MOUSE_ATTACK_TRACE', JSON.stringify(mouseAttackTrace));"""
-          if needle not in source:
-              raise SystemExit("Mouse-down test insertion point not found")
           source = source.replace(needle, trace, 1)
           source = source.replace(
               "await expect.poll(async () => readAttackCooldown()).toBeGreaterThan(0);",
-              "await expect.poll(async () => readAttackCooldown(), { timeout: 5000, intervals: [10, 25, 50] }).toBeGreaterThan(0);",
+              "await expect.poll(async () => readAttackCooldown(), { timeout: 2500, intervals: [10, 25, 50] }).toBeGreaterThan(0);",
               1,
           )
+          path.write_text(source)
+
           main_path = Path("project/survival-predators/src/main.ts")
           main = main_path.read_text()
           marker = "let lastModelInput = { leftPressed: false, mouseLeft: false, scene: 'main-menu', overlayOpen: false };"
-          if "let lastInputDispatch" not in main:
+          if "let lastInputDebug =" not in main:
               if marker not in main:
-                  raise SystemExit("Main input diagnostic marker missing")
+                  raise SystemExit("Main input debug declaration marker missing")
               main = main.replace(
                   marker,
-                  marker + chr(10) + "let lastInputDispatch = { branch: 'init', state: 'main-menu', leftPressed: false, mouseLeft: false, overlays: { inventory: false, crafting: false, journal: false, progression: false } };",
+                  marker + chr(10) + "let lastInputDebug: { branch: string; state: string; leftPressed: boolean; mouseLeft: boolean; overlays: { inventory: boolean; crafting: boolean; journal: boolean; progression: boolean } } = { branch: 'init', state: 'main-menu', leftPressed: false, mouseLeft: false, overlays: { inventory: false, crafting: false, journal: false, progression: false } };",
                   1,
               )
-              tick_marker = "  const state = states.current;" + chr(10) + "  canvas.dataset.scene = state;"
-              tick_insert = """  const state = states.current;
-          lastInputDispatch = {
+          tick_marker = "  const state = states.current;" + chr(10) + "  canvas.dataset.scene = state;"
+          tick_update = """  const state = states.current;
+          lastInputDebug = {
             branch: state === 'paused' ? 'paused' : state === 'main-menu' || state === 'boot' ? 'menu' : state === 'game-over' ? 'game-over' : overlays.journal ? 'journal' : overlays.progression ? 'progression' : overlays.inventory || overlays.crafting ? 'inventory' : 'model',
             state,
             leftPressed: snapshot.leftPressed,
@@ -118,18 +121,16 @@ jobs:
             overlays: { inventory: overlays.inventory, crafting: overlays.crafting, journal: overlays.journal, progression: overlays.progression },
           };
           canvas.dataset.scene = state;"""
+          if "lastInputDebug = {" not in main:
               if tick_marker not in main:
-                  raise SystemExit("Main fixed-step diagnostic insertion point missing")
-              main = main.replace(tick_marker, tick_insert, 1)
-              debug_marker = "    lastModelInput: () => ({ ...lastModelInput }),"
+                  raise SystemExit("Main fixed-step debug insertion point missing")
+              main = main.replace(tick_marker, tick_update, 1)
+          debug_marker = "    lastModelInput: () => ({ ...lastModelInput }),"
+          if "lastInputDebug: () =>" not in main:
               if debug_marker not in main:
                   raise SystemExit("Main debug surface marker missing")
-              main = main.replace(debug_marker, debug_marker + chr(10) + "    lastInputDispatch: () => ({ ...lastInputDispatch, overlays: { ...lastInputDispatch.overlays } }),", 1)
-              main_path.write_text(main)
-          trace_marker = "            modelInput: (window as unknown as { __survivalDebug: { lastModelInput: () => unknown } }).__survivalDebug.lastModelInput(),"
-          if trace_marker in source and "lastInputDispatch:" not in source:
-              source = source.replace(trace_marker, trace_marker + chr(10) + "            lastInputDispatch: (window as unknown as { __survivalDebug: { lastInputDispatch: () => unknown } }).__survivalDebug.lastInputDispatch(),", 1)
-          path.write_text(source)
+              main = main.replace(debug_marker, debug_marker + chr(10) + "    lastInputDebug: () => ({ ...lastInputDebug, overlays: { ...lastInputDebug.overlays } }),", 1)
+          main_path.write_text(main)
           PY
 
       - name: Set up Node.js
