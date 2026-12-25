@@ -1,0 +1,68 @@
+# Survival & Predators
+
+A procedural, 2D top-down survival game built with TypeScript 5, Vite, and the HTML5 Canvas 2D API.
+
+## Play
+
+Once the GitHub Pages workflow completes, play here:
+
+**https://yeoldmutantcarp.github.io/Survival-Predators/**
+
+## Source code
+
+The complete Vite project is included in [Survival-and-Predators-source.zip](./Survival-and-Predators-source.zip). Extract the archive; the project is in the `survival-predators/` folder.
+
+## Run locally
+
+Requirements: Node.js 20+ and npm 10+.
+
+```bash
+cd survival-predators
+npm install
+npm run dev
+```
+
+## Build and test
+
+```bash
+npm run typecheck
+npm run build
+npm test
+npm run test:e2e
+```
+
+Install Playwright Chromium for the browser tests when needed:
+
+```bash
+npx playwright install chromium
+```
+
+## Controls
+
+| Input | Action |
+|---|---|
+| WASD | Move |
+| Shift | Sprint |
+| Hold E | Harvest a nearby resource |
+| Mouse move | Aim |
+| Left-click | Attack or use selected item |
+| Right-click | Place/remove a structure |
+| Tab | Inventory |
+| C | Crafting |
+| 1–5 | Select hotbar slot |
+| Esc | Pause |
+| M | Mute audio |
+
+## Automatic publishing
+
+Every push to `main` runs the workflow in `.github/workflows/pages.yml`. It extracts the source archive, installs the development dependencies, runs the production build, and deploys the `dist/` output to GitHub Pages.
+
+## Game scope
+
+Included: seeded 128×128 world, procedural pixel-art sprites, resource gathering, inventory/hotbar, crafting, survival meters, day/night cycle, weather, hostile creatures, combat, building, save/load, and canvas UI.
+
+Stretch features explicitly out of scope: fishing, farming, taming, and multiplayer.
+
+## Cost
+
+The project uses GitHub Pages and GitHub Actions only for publishing. It has no paid runtime service or game-engine dependency.
