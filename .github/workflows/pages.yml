@@ -44,6 +44,19 @@ jobs:
           xz -t "$RUNNER_TEMP/true-3d.patch.xz"
           xz -dc "$RUNNER_TEMP/true-3d.patch.xz" | patch -p1 -d project
 
+      - name: Fix strict optional color in WebGL foliage
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("project/survival-predators/src/game/render/world3d.ts")
+          source = path.read_text()
+          old = "color: shades[i % shades.length],"
+          new = "color: shades[i % shades.length] ?? 0x416d44,"
+          if old not in source:
+              raise SystemExit("Expected foliage palette expression was not found")
+          path.write_text(source.replace(old, new, 1))
+          PY
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
