@@ -133,11 +133,14 @@ jobs:
               if tick_marker not in main:
                   raise SystemExit("Main fixed-step debug insertion point missing")
               main = main.replace(tick_marker, tick_update, 1)
-          debug_marker = "    lastInputDebug: () => ({ ...lastInputDebug, overlays: { ...lastInputDebug.overlays } }),"
-          if debug_marker not in main:
-              raise SystemExit("Main lastInputDebug accessor marker missing")
+          base_debug_marker = "    lastModelInput: () => ({ ...lastModelInput }),"
+          input_debug_marker = "    lastInputDebug: () => ({ ...lastInputDebug, overlays: { ...lastInputDebug.overlays } }),"
+          if input_debug_marker not in main:
+              if base_debug_marker not in main:
+                  raise SystemExit("Main model-input debug accessor marker missing")
+              main = main.replace(base_debug_marker, base_debug_marker + chr(10) + input_debug_marker, 1)
           if "lastPointerEdge: () =>" not in main:
-              main = main.replace(debug_marker, debug_marker + chr(10) + "    lastPointerEdge: () => ({ count: pointerEdgeCount, last: lastPointerEdgeSnapshot }),", 1)
+              main = main.replace(input_debug_marker, input_debug_marker + chr(10) + "    lastPointerEdge: () => ({ count: pointerEdgeCount, last: lastPointerEdgeSnapshot }),", 1)
           main_path.write_text(main)
           PY
 
