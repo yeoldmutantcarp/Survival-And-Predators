@@ -65,13 +65,18 @@ jobs:
       - name: Include downloadable source archive
         run: |
           python3 - <<'PY'
-          from shutil import make_archive
-          make_archive(
-              "project/survival-predators/dist/Survival-and-Predators-source",
-              "zip",
-              root_dir="project",
-              base_dir="survival-predators",
-          )
+          from pathlib import Path
+          from zipfile import ZIP_DEFLATED, ZipFile
+          root = Path("project/survival-predators")
+          output = root / "dist" / "Survival-and-Predators-source.zip"
+          with ZipFile(output, "w", ZIP_DEFLATED, compresslevel=1) as archive:
+              for path in root.rglob("*"):
+                  if not path.is_file():
+                      continue
+                  relative = path.relative_to(root)
+                  if {"node_modules", "dist", ".git"}.intersection(relative.parts):
+                      continue
+                  archive.write(path, Path("survival-predators") / relative)
           PY
           touch project/survival-predators/dist/.nojekyll
 
