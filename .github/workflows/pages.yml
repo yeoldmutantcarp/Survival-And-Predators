@@ -78,7 +78,7 @@ jobs:
               signature = f"test('{name}', async ({{ page }}) => {{"
               if signature not in source:
                   raise SystemExit(f"Test signature not found: {name}")
-              source = source.replace(signature, signature + "\\n  test.setTimeout(60_000);", 1)
+              source = source.replace(signature, signature + chr(10) + "  test.setTimeout(60_000);", 1)
           needle = "  await expect.poll(async () => readMouseLeft()).toBe(true);"
           trace = """  await expect.poll(async () => readMouseLeft()).toBe(true);
           const mouseAttackTrace = await page.evaluate(() => ({
