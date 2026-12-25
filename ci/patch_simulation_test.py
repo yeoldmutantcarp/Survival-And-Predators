@@ -66,4 +66,15 @@ replace_once("project/survival-predators/tests/e2e/game.spec.ts", "await page.ke
 replace_once("project/survival-predators/tests/e2e/game.spec.ts", "await page.keyboard.press('tab');", "await page.keyboard.press('Tab');")
 replace_once("project/survival-predators/tests/e2e/game.spec.ts", "await page.keyboard.press('escape');", "await page.keyboard.press('Escape');")
 
+old_save_read = """  await page.mouse.click(640, 419);
+  const saved = await page.evaluate(() => localStorage.getItem('survival-predators-save-v1'));
+  expect(saved).toBeTruthy();
+"""
+new_save_read = """  await page.mouse.click(640, 419);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('survival-predators-save-v1'))).toBeTruthy();
+  const saved = await page.evaluate(() => localStorage.getItem('survival-predators-save-v1'));
+  expect(saved).toBeTruthy();
+"""
+replace_once("project/survival-predators/tests/e2e/game.spec.ts", old_save_read, new_save_read)
+
 print("Updated combat progression and browser acceptance assertions.")
