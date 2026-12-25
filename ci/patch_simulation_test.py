@@ -62,5 +62,7 @@ new_harvest_and_craft = """  await expect.poll(async () => {
   await page.mouse.click(1030, 232); // Stone Axe recipe.
 """
 replace_once("project/survival-predators/tests/e2e/game.spec.ts", old_harvest_and_craft, new_harvest_and_craft)
+replace_once("project/survival-predators/tests/e2e/game.spec.ts", "await page.keyboard.press('tab');", "await page.keyboard.press('Tab');")
+replace_once("project/survival-predators/tests/e2e/game.spec.ts", "await page.keyboard.press('tab');", "await page.keyboard.press('Tab');")
 
-print("Updated combat progression and world-space movement/gathering acceptance assertions.")
+print("Updated combat progression and browser acceptance assertions.")
