@@ -90,6 +90,17 @@ jobs:
           path.write_text(source)
           PY
 
+      - name: Inspect camera and interface source for targeted polish
+        run: |
+          echo "=== Source files ==="
+          find project/survival-predators -maxdepth 4 -type f | sort | head -180
+          echo "=== Camera, pointer, polygon and UI references ==="
+          grep -R -n -C 5 -E 'camera|rotation|orbit|yaw|azimuth|lookAt|spin|PointerLock|mousemove|pointerlock|devicePixelRatio|segments|polygon|favicon|overflow|z-index|font-size' project/survival-predators/src project/survival-predators/index.html 2>/dev/null | head -900 || true
+          echo "=== Root source HTML and style assets ==="
+          for f in project/survival-predators/index.html project/survival-predators/src/style.css project/survival-predators/src/styles.css project/survival-predators/src/main.ts; do
+            if [ -f "$f" ]; then echo "--- $f"; sed -n '1,260p' "$f"; fi
+          done
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
