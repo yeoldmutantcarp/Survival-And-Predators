@@ -1,27 +1,49 @@
 # Survival & Predators
 
-A procedural, 2D top-down survival game built with TypeScript 5, Vite, and the HTML5 Canvas 2D API.
+A low-poly 3D-style wilderness survival game built with TypeScript 5, Vite, and the HTML5 Canvas 2D API. The visuals use custom shaded polygon meshes and an isometric orthographic camera—no game engine or third-party runtime renderer.
 
 ## Play
 
-After the first successful GitHub Pages deployment, play here:
-
 **https://yeoldmutantcarp.github.io/Survival-And-Predators/**
 
-## Source code
+## Download the complete source
 
-Download the complete Vite project: [Survival-and-Predators-source.zip](./Survival-and-Predators-source.zip).
+[Survival-and-Predators-source.zip](https://yeoldmutantcarp.github.io/Survival-And-Predators/Survival-and-Predators-source.zip)
 
-## First-time GitHub Pages setup
+## The low-poly expansion
 
-In this repository, open **Settings → Pages**. Under **Build and deployment**, set **Source** to **GitHub Actions**. This is a one-time setting. The workflow will then build and publish the game on pushes to `main`.
+- A shaded isometric wilderness with faceted terrain, beaches, water, trees, rocks, bushes, structures, enemies, and player.
+- Ground-plane mouse aiming and building placement use the inverse camera projection.
+- Camera-follow view, minimap, weather, night lighting, and warm campfire effects.
+- **100 unique data-driven quests** across 10 expedition chapters.
+- **24 achievements**, survivor XP and levels, and **12 unlockable perks** that change gathering, movement, combat, food, water, stamina, protection, warmth, and loot.
+- Expedition journal (**J**) and survivor perks panel (**P**), with progression persisted in versioned saves.
+
+The survival loop includes a deterministic 128×128 world, resource gathering, 24-slot inventory, hotbar, crafting, hunger, thirst, stamina, temperature, day/night, weather, hostile creatures, combat, base building, and local save/load.
+
+## Controls
+
+| Input | Action |
+|---|---|
+| WASD | Move |
+| Shift | Sprint |
+| Hold E | Gather a nearby resource |
+| Mouse move | Aim / choose a ground tile |
+| Left-click | Attack or use the selected item |
+| Right-click | Place/remove a structure |
+| Tab | Inventory |
+| C | Crafting |
+| J | Expedition journal and quest tracking |
+| P | Survivor perks and progression |
+| 1–5 | Select hotbar slot |
+| Esc | Pause / close a panel |
+| M | Mute audio |
 
 ## Run locally
 
 Requirements: Node.js 20+ and npm 10+.
 
 ```bash
-cd survival-predators
 npm install
 npm run dev
 ```
@@ -35,38 +57,22 @@ npm test
 npm run test:e2e
 ```
 
-Install Playwright Chromium for the browser tests when needed:
+Install Playwright Chromium for browser tests when needed:
 
 ```bash
 npx playwright install chromium
 ```
 
-## Controls
+## GitHub Pages deployment
 
-| Input | Action |
-|---|---|
-| WASD | Move |
-| Shift | Sprint |
-| Hold E | Harvest a nearby resource |
-| Mouse move | Aim |
-| Left-click | Attack or use selected item |
-| Right-click | Place/remove a structure |
-| Tab | Inventory |
-| C | Crafting |
-| 1–5 | Select hotbar slot |
-| Esc | Pause |
-| M | Mute audio |
+Every push to `main` runs `.github/workflows/pages.yml`. The workflow restores the source archive, installs dependencies, runs unit/simulation tests, performs the strict TypeScript and Vite production build, runs Playwright acceptance tests, and deploys `dist/` to GitHub Pages.
 
-## Automatic publishing
+For first-time setup, open repository **Settings → Pages** and choose **GitHub Actions** under Build and deployment.
 
-Every push to `main` runs the workflow in `.github/workflows/pages.yml`. It reassembles the source archive, installs dependencies, runs the production build, and deploys the `dist/` output to GitHub Pages.
+## Stretch roadmap (out of scope)
 
-## Game scope
+Fishing, farming, taming, multiplayer, controller support, additional regions, and handcrafted boss encounters remain out of scope for this slice.
 
-Included: seeded 128×128 world, procedural pixel-art sprites, resource gathering, inventory/hotbar, crafting, survival meters, day/night cycle, weather, hostile creatures, combat, building, save/load, and canvas UI.
+## Technology and cost
 
-Stretch features explicitly out of scope: fishing, farming, taming, and multiplayer.
-
-## Cost
-
-The repository is public and the publishing setup uses GitHub Pages and GitHub Actions, with no paid runtime service or game-engine dependency.
+TypeScript 5 strict mode, Vite, Vitest, Playwright, and the native Canvas 2D API. No paid APIs, hosting services, or runtime libraries. The repository is public and uses GitHub Pages / GitHub Actions for publishing.
