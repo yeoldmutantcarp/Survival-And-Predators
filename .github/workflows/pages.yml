@@ -64,6 +64,15 @@ jobs:
           xz -t "$RUNNER_TEMP/input-controls.patch.xz"
           xz -dc "$RUNNER_TEMP/input-controls.patch.xz" | patch -p1 -d project/survival-predators
 
+      - name: Inspect patched input and game-loop handlers
+        run: |
+          echo "=== Source file list ==="
+          find project/survival-predators/src -type f | sort
+          echo "=== Input edge references ==="
+          grep -R -n -C 4 -E 'leftPressed|mouseLeft|pointerDown|pointerdown|mousedown|inputState' project/survival-predators/src | head -260 || true
+          echo "=== Main loop and state references ==="
+          grep -n -C 5 -E 'requestAnimationFrame|states\.current|\.update\(|snapshot|canvas\.dataset\.scene' project/survival-predators/src/main.ts | head -240 || true
+
       - name: Extend browser test timeouts and trace mouse dispatch
         run: |
           python3 - <<'PY'
