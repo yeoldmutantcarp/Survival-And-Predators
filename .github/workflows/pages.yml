@@ -83,7 +83,7 @@ jobs:
 
       - name: Install Playwright Chromium
         working-directory: project/survival-predators
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps --only-shell chromium
 
       - name: Run browser acceptance tests
         working-directory: project/survival-predators
