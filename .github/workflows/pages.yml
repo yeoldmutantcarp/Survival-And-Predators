@@ -96,6 +96,10 @@ jobs:
           find project/survival-predators -maxdepth 4 -type f | sort | head -180
           echo "=== Camera, pointer, polygon and UI references ==="
           grep -R -n -C 5 -E 'camera|rotation|orbit|yaw|azimuth|lookAt|spin|PointerLock|mousemove|pointerlock|devicePixelRatio|segments|polygon|favicon|overflow|z-index|font-size' project/survival-predators/src project/survival-predators/index.html 2>/dev/null | head -900 || true
+          echo "=== Canvas UI text layout references ==="
+          grep -n -C 4 -E 'fillText|measureText|ctx\\.font|drawMainMenu|drawHud|drawToast|drawInventoryAndCrafting|drawJournal|drawProgression|wrapText|drawMinimap' project/survival-predators/src/game/render/renderer.ts | head -1000 || true
+          echo "=== 3D geometry detail references ==="
+          grep -n -E 'ConeGeometry|SphereGeometry|DodecahedronGeometry|IcosahedronGeometry|CylinderGeometry|OctahedronGeometry' project/survival-predators/src/game/render/world3d.ts | head -220 || true
           echo "=== Root source HTML and style assets ==="
           for f in project/survival-predators/index.html project/survival-predators/src/style.css project/survival-predators/src/styles.css project/survival-predators/src/main.ts; do
             if [ -f "$f" ]; then echo "--- $f"; sed -n '1,260p' "$f"; fi
