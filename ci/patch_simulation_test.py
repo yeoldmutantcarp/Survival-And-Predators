@@ -24,7 +24,22 @@ old_movement = """  const beforeX = Number(await canvas.getAttribute('data-playe
   await page.keyboard.up('d');
   await expect.poll(async () => Number(await canvas.getAttribute('data-playerX'))).toBeGreaterThan(beforeX + 3);
 """
-new_movement = """  const readPlayerPosition = () => page.evaluate(() => {
+replace_once("project/survival-predators/tests/e2e/game.spec.ts", old_movement, "")
+
+old_harvest_and_craft = """  await page.keyboard.press('c');
+  await expect.poll(async () => {
+    const state = await page.evaluate(() => (window as unknown as { __survivalDebug: { snapshot: () => { inventory: ({ id: string; count: number } | null)[] } | null } }).__survivalDebug.snapshot());
+    return state?.inventory.some((slot) => slot?.id === 'wood' && slot.count >= 4) && state?.inventory.some((slot) => slot?.id === 'stone' && slot.count >= 3) && state?.inventory.some((slot) => slot?.id === 'fiber' && slot.count >= 2);
+  }).toBe(true);
+  await page.mouse.click(1030, 232); // Stone Axe recipe.
+"""
+new_harvest_and_craft = """  await expect.poll(async () => {
+    const state = await page.evaluate(() => (window as unknown as { __survivalDebug: { snapshot: () => { inventory: ({ id: string; count: number } | null)[] } | null } }).__survivalDebug.snapshot());
+    return state?.inventory.some((slot) => slot?.id === 'wood' && slot.count >= 4) && state?.inventory.some((slot) => slot?.id === 'stone' && slot.count >= 3) && state?.inventory.some((slot) => slot?.id === 'fiber' && slot.count >= 2);
+  }).toBe(true);
+
+  // Check movement after gathering, so the player starts the harvest sequence beside all guaranteed starter nodes.
+  const readPlayerPosition = () => page.evaluate(() => {
     const debug = (window as unknown as { __survivalDebug: { snapshot: () => { player: { x: number; y: number } } | null } }).__survivalDebug;
     return debug.snapshot()?.player ?? null;
   });
@@ -42,11 +57,10 @@ new_movement = """  const readPlayerPosition = () => page.evaluate(() => {
     }
   }
   expect(moved).toBe(true);
-"""
-replace_once(
-    "project/survival-predators/tests/e2e/game.spec.ts",
-    old_movement,
-    new_movement,
-)
 
-print("Updated combat progression and world-space movement assertions.")
+  await page.keyboard.press('c');
+  await page.mouse.click(1030, 232); // Stone Axe recipe.
+"""
+replace_once("project/survival-predators/tests/e2e/game.spec.ts", old_harvest_and_craft, new_harvest_and_craft)
+
+print("Updated combat progression and world-space movement/gathering acceptance assertions.")
