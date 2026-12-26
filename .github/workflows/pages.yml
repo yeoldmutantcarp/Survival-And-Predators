@@ -1024,6 +1024,22 @@ jobs:
           print("Preserved hidden cursor whenever gameplay is active.")
           PY
 
+      - name: Start third-person camera behind the player
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("project/survival-predators/src/game/render/world3d.ts")
+          source = path.read_text(encoding="utf-8")
+          old = "  private cameraAzimuth = 0;"
+          new = "  private cameraAzimuth = 3.141592653589793;"
+          if old in source:
+              source = source.replace(old, new, 1)
+          elif new not in source:
+              raise SystemExit("Could not find default third-person camera angle")
+          path.write_text(source, encoding="utf-8")
+          print("Set the default camera behind the player's back.")
+          PY
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
