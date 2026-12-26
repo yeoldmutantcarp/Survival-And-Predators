@@ -888,31 +888,23 @@ jobs:
               "remove drag camera cleanup",
           )
 
-          replace_once(
-              "game/input/inputManager.ts",
-              """  private updatePointerPosition(event: PointerEvent): void {
-              const rect = this.target.getBoundingClientRect();""",
-              """  private updatePointerPosition(event: PointerEvent): void {
-              if (document.pointerLockElement === this.target) {
-                this.mouseX = TUNING.logicalWidth / 2;
-                this.mouseY = TUNING.logicalHeight / 2;
-                return;
-              }
-              const rect = this.target.getBoundingClientRect();""",
-              "keep aiming at the centre while mouse is locked",
-          )
+          input_path = root / "game/input/inputManager.ts"
+          input_source = input_path.read_text(encoding="utf-8")
+          old_pointer = "  private updatePointerPosition(event: PointerEvent): void {\n    const rect = this.target.getBoundingClientRect();"
+          new_pointer = "  private updatePointerPosition(event: PointerEvent): void {\n    if (document.pointerLockElement === this.target) {\n      this.mouseX = TUNING.logicalWidth / 2;\n      this.mouseY = TUNING.logicalHeight / 2;\n      return;\n    }\n    const rect = this.target.getBoundingClientRect();"
+          if old_pointer not in input_source:
+              raise SystemExit("Could not find pointer-position handler")
+          input_path.write_text(input_source.replace(old_pointer, new_pointer, 1), encoding="utf-8")
+          print("Applied: keep aiming at the screen centre while the mouse is captured")
 
-          replace_once(
-              "main.ts",
-              """  const state = states.current;
-            const panelOpen = overlays.inventory || overlays.crafting || overlays.journal || overlays.progression;
-            const hideCursor = state === 'playing' && !panelOpen && document.hasFocus() && !document.hidden;""",
-              """  const state = states.current;
-            const panelOpen = overlays.inventory || overlays.crafting || overlays.journal || overlays.progression;
-            if ((state !== 'playing' || panelOpen) && document.pointerLockElement === canvas) document.exitPointerLock();
-            const hideCursor = state === 'playing' && !panelOpen && document.pointerLockElement === canvas && document.hasFocus() && !document.hidden;""",
-              "release pointer lock for pause and UI panels",
-          )
+          main_path = root / "main.ts"
+          main_source = main_path.read_text(encoding="utf-8")
+          old_cursor = "  const state = states.current;\n  const panelOpen = overlays.inventory || overlays.crafting || overlays.journal || overlays.progression;\n  const hideCursor = state === 'playing' && !panelOpen && document.hasFocus() && !document.hidden;"
+          new_cursor = "  const state = states.current;\n  const panelOpen = overlays.inventory || overlays.crafting || overlays.journal || overlays.progression;\n  if ((state !== 'playing' || panelOpen) && document.pointerLockElement === canvas) document.exitPointerLock();\n  const hideCursor = state === 'playing' && !panelOpen && document.pointerLockElement === canvas && document.hasFocus() && !document.hidden;"
+          if old_cursor not in main_source:
+              raise SystemExit("Could not find gameplay cursor visibility block")
+          main_path.write_text(main_source.replace(old_cursor, new_cursor, 1), encoding="utf-8")
+          print("Applied: release pointer lock for pause and UI panels")
           print("Minecraft-style third-person mouse look is now wired to the camera and centred aim.")
           PY
 
