@@ -90,34 +90,131 @@ jobs:
           path.write_text(source)
           PY
 
-      - name: Inspect camera and interface source for targeted polish
+      - name: Fix camera drift, polish interface, and refine 3D detail
         run: |
-          echo "=== Source files ==="
-          find project/survival-predators -maxdepth 4 -type f | sort | head -180
-          echo "=== Camera, pointer, polygon and UI references ==="
-          grep -R -n -C 5 -E 'camera|rotation|orbit|yaw|azimuth|lookAt|spin|PointerLock|mousemove|pointerlock|devicePixelRatio|segments|polygon|favicon|overflow|z-index|font-size' project/survival-predators/src project/survival-predators/index.html 2>/dev/null | head -900 || true
-          echo "=== Canvas UI text layout references ==="
-          grep -n -C 4 -E 'fillText|measureText|ctx\\.font|drawMainMenu|drawHud|drawToast|drawInventoryAndCrafting|drawJournal|drawProgression|wrapText|drawMinimap' project/survival-predators/src/game/render/renderer.ts | head -1000 || true
-          echo "=== 3D geometry detail references ==="
-          grep -n -E 'ConeGeometry|SphereGeometry|DodecahedronGeometry|IcosahedronGeometry|CylinderGeometry|OctahedronGeometry' project/survival-predators/src/game/render/world3d.ts | head -220 || true
-          echo "=== Root source HTML and style assets ==="
-          for f in project/survival-predators/index.html project/survival-predators/src/style.css project/survival-predators/src/styles.css project/survival-predators/src/main.ts; do
-            if [ -f "$f" ]; then echo "--- $f"; sed -n '1,260p' "$f"; fi
-          done
+          python3 - <<'PY'
+          from pathlib import Path
 
-      - name: Inspect exact renderer sections for final patch
-        run: |
-          echo "=== CAMERA UPDATE ==="
-          sed -n '1030,1055p' project/survival-predators/src/game/render/world3d.ts
-          echo "=== RENDERER HELPERS AND INVENTORY ==="
-          sed -n '1,80p' project/survival-predators/src/game/render/renderer.ts
-          sed -n '283,415p' project/survival-predators/src/game/render/renderer.ts
-          echo "=== GEOMETRY CONSTRUCTION ==="
-          sed -n '250,275p' project/survival-predators/src/game/render/world3d.ts
-          sed -n '510,545p' project/survival-predators/src/game/render/world3d.ts
-          sed -n '670,705p' project/survival-predators/src/game/render/world3d.ts
-          echo "=== HTML ==="
-          sed -n '1,70p' project/survival-predators/index.html
+          def replace_once(path: str, old: str, new: str) -> None:
+              file = Path(path)
+              source = file.read_text(encoding="utf-8")
+              if old in source:
+                  source = source.replace(old, new, 1)
+                  file.write_text(source, encoding="utf-8")
+              elif new not in source:
+                  raise SystemExit(f"Expected source snippet not found in {path}; refusing an unsafe partial edit.")
+
+          # Keep the gameplay camera at one world-space angle. Character facing
+          # still changes normally, but aiming no longer rotates the camera.
+          replace_once(
+              "project/survival-predators/src/game/render/world3d.ts",
+              """    const followBehind = 205;
+              const side = 72;
+              this.desiredCamera.set(
+                x - facing.x * followBehind - facing.y * side,
+                ground + 150,
+                z - facing.y * followBehind + facing.x * side,
+              );
+              const follow = 1 - Math.exp(-Math.max(dt, 0.001) * 4.4);
+              this.camera.position.lerp(this.desiredCamera, follow);
+              this.lookTarget.set(x + facing.x * 44, ground + 19, z + facing.y * 44);
+              this.camera.lookAt(this.lookTarget);""",
+              """    this.desiredCamera.set(x - 165, ground + 145, z + 190);
+              const follow = 1 - Math.exp(-Math.max(dt, 0.001) * 4.4);
+              this.camera.position.lerp(this.desiredCamera, follow);
+              this.lookTarget.set(x, ground + 10, z);
+              this.camera.lookAt(this.lookTarget);""",
+          )
+          replace_once(
+              "project/survival-predators/src/game/render/world3d.ts",
+              "      this.camera.position.lerp(new THREE.Vector3(210 + Math.sin(elapsed * 0.07) * 14, 178, 270 + Math.cos(elapsed * 0.06) * 12), 0.012);",
+              "      this.camera.position.set(210, 178, 270);",
+          )
+
+          # Add a reusable text fitter so dynamic labels never spill into the
+          # next panel or beyond the edge of their canvas area.
+          renderer = "project/survival-predators/src/game/render/renderer.ts"
+          replace_once(
+              renderer,
+              "const TILE = TUNING.tileSize;\n",
+              """const TILE = TUNING.tileSize;
+
+          function fitCanvasText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+            if (maxWidth <= 0) return '';
+            if (ctx.measureText(text).width <= maxWidth) return text;
+            const chars = Array.from(text);
+            const ellipsis = '…';
+            while (chars.length > 0 && ctx.measureText(chars.join('') + ellipsis).width > maxWidth) chars.pop();
+            return chars.length ? chars.join('').trimEnd() + ellipsis : ellipsis;
+          }
+          """,
+          )
+          replace_once(renderer, "ctx.fillText(message, 640, 682);", "ctx.fillText(fitCanvasText(ctx, message, 900), 640, 682);")
+          replace_once(
+              renderer,
+              """    const ctx = this.ctx; ctx.font = '14px ui-monospace, monospace'; const width = Math.min(720, ctx.measureText(message).width + 38);
+              ctx.fillStyle = '#101b1df0'; ctx.fillRect(640 - width / 2, 90, width, 36);
+              ctx.strokeStyle = '#9ab47b'; ctx.strokeRect(640 - width / 2, 90, width, 36);
+              ctx.textAlign = 'center'; ctx.fillStyle = '#f0e4c4'; ctx.fillText(message, 640, 113);""",
+              """    const ctx = this.ctx; ctx.font = '14px ui-monospace, monospace';
+              const safeMessage = fitCanvasText(ctx, message, 660);
+              const width = Math.min(720, ctx.measureText(safeMessage).width + 38);
+              ctx.fillStyle = '#101b1df0'; ctx.fillRect(640 - width / 2, 90, width, 36);
+              ctx.strokeStyle = '#9ab47b'; ctx.strokeRect(640 - width / 2, 90, width, 36);
+              ctx.textAlign = 'center'; ctx.fillStyle = '#f0e4c4'; ctx.fillText(safeMessage, 640, 113);""",
+          )
+          replace_once(
+              renderer,
+              "ctx.fillText(recipe.name, x + 12, y + 20);",
+              "ctx.fillText(fitCanvasText(ctx, recipe.name, UI_LAYOUT.craftWidth - 76), x + 12, y + 20);",
+          )
+          replace_once(
+              renderer,
+              "ctx.fillText(requirements.slice(0, 57), x + 12, y + 37);",
+              "ctx.fillText(fitCanvasText(ctx, requirements, UI_LAYOUT.craftWidth - 76), x + 12, y + 37);",
+          )
+          replace_once(renderer, "ctx.fillText(def.description, 222, 639);", "ctx.fillText(fitCanvasText(ctx, def.description, 570), 222, 639);")
+          replace_once(renderer, "ctx.fillText(overlays.message, 210, 589);", "ctx.fillText(fitCanvasText(ctx, overlays.message, 850), 210, 589);")
+          replace_once(renderer, "ctx.fillText(`${quest.chapter}  ·  ${quest.title}`, 196, y + 14);", "ctx.fillText(fitCanvasText(ctx, `${quest.chapter}  ·  ${quest.title}`, 405), 196, y + 14);")
+          replace_once(renderer, "ctx.fillText(quest.description.slice(0, 82), 196, y + 29);", "ctx.fillText(fitCanvasText(ctx, quest.description, 405), 196, y + 29);")
+          replace_once(renderer, "ctx.fillText(achievement.name, 798, y + 14);", "ctx.fillText(fitCanvasText(ctx, achievement.name, 280), 798, y + 14);")
+          replace_once(renderer, "ctx.fillText(achievement.description, 798, y + 27);", "ctx.fillText(fitCanvasText(ctx, achievement.description, 280), 798, y + 27);")
+          replace_once(renderer, "ctx.fillText(`LEVEL ${model.progression.level}  ·  ${model.progression.perkPoints} PERK POINTS AVAILABLE  ·  CLICK A PERK TO UNLOCK`, 184, 139);", "ctx.fillText(fitCanvasText(ctx, `LEVEL ${model.progression.level}  ·  ${model.progression.perkPoints} PERK POINTS AVAILABLE  ·  CLICK A PERK TO UNLOCK`, 890), 184, 139);")
+          replace_once(renderer, "ctx.fillText(`${unlocked ? '✓' : '◇'} ${perk.name}`, x + 13, y + 21);", "ctx.fillText(fitCanvasText(ctx, `${unlocked ? '✓' : '◇'} ${perk.name}`, 330), x + 13, y + 21);")
+          replace_once(renderer, "ctx.fillText(perk.description, x + 13, y + 40);", "ctx.fillText(fitCanvasText(ctx, perk.description, 320), x + 13, y + 40);")
+          replace_once(renderer, "if (message) { ctx.fillStyle = '#e3c889'; ctx.font = '13px ui-monospace, monospace'; ctx.fillText(message, 640, 580); }", "if (message) { ctx.fillStyle = '#e3c889'; ctx.font = '13px ui-monospace, monospace'; ctx.fillText(fitCanvasText(ctx, message, 880), 640, 580); }")
+          replace_once(renderer, "ctx.fillText(`You survived until ${model.clockText}. Level ${model.progression.level} · ${model.progression.completedQuestCount} quests`, 640, 325);", "ctx.fillText(fitCanvasText(ctx, `You survived until ${model.clockText}. Level ${model.progression.level} · ${model.progression.completedQuestCount} quests`, 900), 640, 325);")
+
+          # Improve visible model detail without dramatically increasing geometry cost.
+          world3d = "project/survival-predators/src/game/render/world3d.ts"
+          replace_once(world3d, "new THREE.CylinderGeometry(3.2, 4.8, 46, 7)", "new THREE.CylinderGeometry(3.2, 4.8, 46, 9)")
+          replace_once(world3d, "new THREE.ConeGeometry(27, 62, 8, 2)", "new THREE.ConeGeometry(27, 62, 10, 2)")
+          replace_once(world3d, "new THREE.CylinderGeometry(2.5, 4.6, 48, 7, 1, false)", "new THREE.CylinderGeometry(2.5, 4.6, 48, 9, 1, false)")
+          replace_once(world3d, "new THREE.ConeGeometry(spec.radius, spec.height, 8, 2)", "new THREE.ConeGeometry(spec.radius, spec.height, 10, 2)")
+          replace_once(world3d, "new THREE.SphereGeometry(5.1, 16, 12)", "new THREE.SphereGeometry(5.1, 18, 14)")
+          replace_once(world3d, "new THREE.SphereGeometry(5.25, 12, 8, 0, TAU, 0, Math.PI * 0.44)", "new THREE.SphereGeometry(5.25, 14, 10, 0, TAU, 0, Math.PI * 0.44)")
+          replace_once(world3d, "new THREE.SphereGeometry(1.65, 8, 8)", "new THREE.SphereGeometry(1.65, 10, 8)")
+
+          # Add a compact custom favicon, served relative to the GitHub Pages
+          # project path so it works at /Survival-And-Predators/ as well.
+          favicon_dir = Path("project/survival-predators/public")
+          favicon_dir.mkdir(parents=True, exist_ok=True)
+          (favicon_dir / "favicon.svg").write_text("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+          <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#243d32"/><stop offset="1" stop-color="#0c1918"/></linearGradient></defs>
+          <rect width="64" height="64" rx="14" fill="url(#g)"/>
+          <path d="M7 48 20 29l8 10 11-17 18 26Z" fill="#789b68" stroke="#d5c18a" stroke-width="2" stroke-linejoin="round"/>
+          <path d="m25 48 8-15 10 15Z" fill="#d8c18c"/>
+          <path d="M31 50v-9m0-6 5 5m-5-5-5 5" fill="none" stroke="#24382d" stroke-width="3" stroke-linecap="round"/>
+          <path d="M12 53h40" stroke="#e6d4a4" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          """, encoding="utf-8")
+          replace_once(
+              "project/survival-predators/index.html",
+              '    <meta name="theme-color" content="#101b1b" />\n',
+              '    <meta name="theme-color" content="#101b1b" />\n    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />\n',
+          )
+          print("Applied fixed-angle camera, bounded UI text, favicon, and modest geometry upgrades.")
+          PY
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
