@@ -289,6 +289,31 @@ jobs:
           print("Shortened inventory help text and added six-row crafting pagination.")
           PY
 
+      - name: Inspect current camera, world, physics, and animation implementation
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("project/survival-predators/src")
+          print("=== TYPESCRIPT SOURCE FILES ===")
+          for p in sorted(root.rglob("*.ts")):
+              print(p.relative_to(root))
+          print("=== WORLD RENDERER: CLASS AND KEY SECTIONS ===")
+          p = root / "game/render/world3d.ts"
+          lines = p.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if re.search(r"^\\s*(export )?(class|interface|type|function) |^\\s{2,}(public |private |protected )?(async )?[a-zA-Z_$][\\w$]*\\s*\\(", line):
+                  print(f"{i+1}: {line[:180]}")
+          print("=== COLLISION / MOVEMENT / ANIMATION REFERENCES ===")
+          patterns = re.compile(r"collid|obstacle|velocity|move|camera|animate|rotation|sway|wave|wind|intersect|raycast|bounding|bounds|sin\\(|cos\\(", re.I)
+          for p in sorted(root.rglob("*.ts")):
+              matches = [(i, line) for i, line in enumerate(p.read_text().splitlines()) if patterns.search(line)]
+              if matches:
+                  print(f"--- {p.relative_to(root)} ({len(matches)} matching lines) ---")
+                  for i, line in matches[:100]:
+                      print(f"{i+1}: {line[:200]}")
+          PY
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
