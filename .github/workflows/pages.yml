@@ -798,6 +798,124 @@ jobs:
           print("Replaced the distorted water shader with a flatter lake and subtle ripples.")
           PY
 
+      - name: Switch camera to Minecraft-style third-person mouse look
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("project/survival-predators/src")
+
+          def replace_once(path, old, new, label):
+              file = root / path
+              source = file.read_text(encoding="utf-8")
+              count = source.count(old)
+              if count != 1:
+                  if new in source:
+                      print("Already applied:", label)
+                      return
+                  raise SystemExit(f"Could not safely find {label}: {count} matches")
+              file.write_text(source.replace(old, new, 1), encoding="utf-8")
+              print("Applied:", label)
+
+          world = "game/render/world3d.ts"
+          replace_once(
+              world,
+              "  private cameraAzimuth = -0.714;",
+              "  private cameraAzimuth = 0;",
+              "default camera behind player",
+          )
+          replace_once(
+              world,
+              "  private cameraDistance = 290;",
+              "  private cameraDistance = 250;",
+              "closer third-person camera distance",
+          )
+          replace_once(
+              world,
+              "  private cameraDragging = false;\n  private lastCameraPointerX = 0;\n  private lastCameraPointerY = 0;\n",
+              "",
+              "remove right-drag camera state",
+          )
+
+          source_path = root / world
+          source = source_path.read_text(encoding="utf-8")
+          start = source.index("  private readonly onCameraPointerDown =")
+          end = source.index("  private setOrbitCamera", start)
+          handlers = """  private readonly onCameraPointerDown = (event: PointerEvent): void => {
+              if (event.button !== 0 || this.overlayCanvas.dataset.scene !== 'playing' || this.overlayCanvas.dataset.overlay !== 'none') return;
+              if (document.pointerLockElement !== this.overlayCanvas) {
+                try { void this.overlayCanvas.requestPointerLock(); } catch { /* Pointer lock may be unavailable in an embedded browser. */ }
+              }
+            };
+
+            private readonly onCameraPointerMove = (event: PointerEvent): void => {
+              if (document.pointerLockElement !== this.overlayCanvas) return;
+              this.cameraAzimuth += event.movementX * 0.0025;
+              this.cameraElevation = clamp(this.cameraElevation + event.movementY * 0.0021, 0.14, 1.08);
+            };
+
+            private readonly onCameraWheel = (event: WheelEvent): void => {
+              if (this.overlayCanvas.dataset.scene !== 'playing' || this.overlayCanvas.dataset.overlay !== 'none') return;
+              this.cameraDistance = clamp(this.cameraDistance + event.deltaY * 0.32, 135, 420);
+              event.preventDefault();
+            };
+
+          """
+          source = source[:start] + handlers + source[end:]
+          source_path.write_text(source, encoding="utf-8")
+
+          replace_once(
+              world,
+              "x + Math.sin(this.cameraAzimuth) * horizontal,",
+              "x - Math.sin(this.cameraAzimuth) * horizontal,",
+              "place the camera behind the facing direction",
+          )
+          replace_once(
+              world,
+              "overlayCanvas.setAttribute('aria-description', 'Right-drag to orbit the camera. Use the mouse wheel to zoom.');",
+              "overlayCanvas.setAttribute('aria-description', 'Click the game to capture the mouse. Move the mouse to look around your character. Press Escape to release the mouse. Use the mouse wheel to zoom.');",
+              "camera help text",
+          )
+          replace_once(
+              world,
+              "    window.addEventListener('pointerup', this.onCameraPointerUp);\n    window.addEventListener('pointercancel', this.onCameraPointerUp);\n",
+              "",
+              "remove drag camera release listeners",
+          )
+          replace_once(
+              world,
+              "    window.removeEventListener('pointerup', this.onCameraPointerUp);\n    window.removeEventListener('pointercancel', this.onCameraPointerUp);\n    this.cameraDragging = false;\n",
+              "",
+              "remove drag camera cleanup",
+          )
+
+          replace_once(
+              "game/input/inputManager.ts",
+              """  private updatePointerPosition(event: PointerEvent): void {
+              const rect = this.target.getBoundingClientRect();""",
+              """  private updatePointerPosition(event: PointerEvent): void {
+              if (document.pointerLockElement === this.target) {
+                this.mouseX = TUNING.logicalWidth / 2;
+                this.mouseY = TUNING.logicalHeight / 2;
+                return;
+              }
+              const rect = this.target.getBoundingClientRect();""",
+              "keep aiming at the centre while mouse is locked",
+          )
+
+          replace_once(
+              "main.ts",
+              """  const state = states.current;
+            const panelOpen = overlays.inventory || overlays.crafting || overlays.journal || overlays.progression;
+            const hideCursor = state === 'playing' && !panelOpen && document.hasFocus() && !document.hidden;""",
+              """  const state = states.current;
+            const panelOpen = overlays.inventory || overlays.crafting || overlays.journal || overlays.progression;
+            if ((state !== 'playing' || panelOpen) && document.pointerLockElement === canvas) document.exitPointerLock();
+            const hideCursor = state === 'playing' && !panelOpen && document.pointerLockElement === canvas && document.hasFocus() && !document.hidden;""",
+              "release pointer lock for pause and UI panels",
+          )
+          print("Minecraft-style third-person mouse look is now wired to the camera and centred aim.")
+          PY
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
