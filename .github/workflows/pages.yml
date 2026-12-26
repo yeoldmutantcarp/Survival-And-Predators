@@ -749,7 +749,7 @@ jobs:
           root = Path("project/survival-predators/src")
           world_path = root / "game/render/world3d.ts"
           source = world_path.read_text(encoding="utf-8")
-          start = source.index("const WATER_VERTEX = @TICK@")
+          start = source.index("const WATER_VERTEX = " + chr(96))
           end = source.index("export class World3DRenderer", start)
           shaders = """const WATER_VERTEX = @TICK@
             uniform float uTime;
