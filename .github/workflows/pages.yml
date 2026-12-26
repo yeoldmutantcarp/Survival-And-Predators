@@ -317,6 +317,24 @@ jobs:
           dump("game/render/world3d.ts", ["constructor(", "update(", "render(", "camera", "animate", "rotation", "position.y", "new three", "geometry", "texture", "trunk", "tree", "rock", "water", "animal", "enemy", "sun"], 520)
           PY
 
+      - name: Read renderer, input, and entity source for gameplay upgrades
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("project/survival-predators/src")
+          def section(path, start=1, end=None):
+              lines = (root / path).read_text().splitlines()
+              end = len(lines) if end is None else min(end, len(lines))
+              print(f"=== {path}:{start}-{end} ===")
+              for n in range(start, end + 1): print(f"{n}: {lines[n-1]}")
+          section("game/input/inputManager.ts")
+          section("game/entities/entityManager.ts")
+          section("game/render/world3d.ts", 46, 105)
+          section("game/render/world3d.ts", 660, 1153)
+          section("game/systems/gameModel.ts", 120, 350)
+          section("main.ts", 185, 243)
+          PY
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
