@@ -742,6 +742,22 @@ jobs:
           print("Gameplay polish source patch completed.")
           PY
 
+      - name: Inspect water shader and live mouse input path
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("project/survival-predators/src")
+          def dump(path, ranges):
+              lines = (root / path).read_text().splitlines()
+              for start, end in ranges:
+                  print(f"=== {path}:{start}-{end} ===")
+                  for n in range(start, min(end, len(lines)) + 1):
+                      print(f"{n}: {lines[n-1]}")
+          dump("game/render/world3d.ts", [(1, 145), (375, 440), (147, 250), (1120, 1160)])
+          dump("game/input/inputManager.ts", [(1, 100), (137, 166)])
+          dump("main.ts", [(1, 85), (140, 180)])
+          PY
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
