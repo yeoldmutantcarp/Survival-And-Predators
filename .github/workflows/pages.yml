@@ -908,6 +908,30 @@ jobs:
           print("Minecraft-style third-person mouse look is now wired to the camera and centred aim.")
           PY
 
+      - name: Remove obsolete right-drag camera listeners
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("project/survival-predators/src/game/render/world3d.ts")
+          source = path.read_text(encoding="utf-8")
+          obsolete = [
+              "window.addEventListener('pointerup', this.onCameraPointerUp);",
+              "window.addEventListener('pointercancel', this.onCameraPointerUp);",
+              "window.removeEventListener('pointerup', this.onCameraPointerUp);",
+              "window.removeEventListener('pointercancel', this.onCameraPointerUp);",
+              "this.cameraDragging = false;",
+              "private cameraDragging = false;",
+              "private lastCameraPointerX = 0;",
+              "private lastCameraPointerY = 0;",
+          ]
+          for value in obsolete:
+              source = source.replace(value, "")
+          if "onCameraPointerUp" in source or "lastCameraPointer" in source or "cameraDragging" in source:
+              raise SystemExit("Obsolete drag-camera code remains")
+          path.write_text(source, encoding="utf-8")
+          print("Removed all obsolete right-drag camera state and listeners.")
+          PY
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
