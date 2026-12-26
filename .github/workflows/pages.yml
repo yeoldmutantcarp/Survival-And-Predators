@@ -216,6 +216,79 @@ jobs:
           print("Applied fixed-angle camera, bounded UI text, favicon, and modest geometry upgrades.")
           PY
 
+      - name: Keep crafting controls and recipe text within the panel
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def replace_once(path: str, old: str, new: str) -> None:
+              file = Path(path)
+              source = file.read_text(encoding="utf-8")
+              if old in source:
+                  file.write_text(source.replace(old, new, 1), encoding="utf-8")
+              elif new not in source:
+                  raise SystemExit(f"Expected source snippet not found in {path}; refusing an unsafe partial edit.")
+
+          renderer = "project/survival-predators/src/game/render/renderer.ts"
+          main = "project/survival-predators/src/main.ts"
+
+          # The inventory half has limited room before the crafting column.
+          replace_once(
+              renderer,
+              "ctx.fillText('CLICK TWO SLOTS TO MOVE / SWAP  ·  RIGHT CLICK TO BIND TO SELECTED HOTBAR SLOT', 210, 216);",
+              "ctx.fillText('LEFT CLICK: MOVE / SWAP  ·  RIGHT CLICK: HOTBAR', 210, 216);",
+          )
+
+          # Six recipe cards fit cleanly in the visible crafting column. Page the
+          # remaining recipes instead of letting rows spill below the panel.
+          replace_once(renderer, "  pointerY = 360;\n", "  pointerY = 360;\n  craftingPage = 0;\n")
+          replace_once(
+              renderer,
+              """    for (let i = 0; i < RECIPES.length; i++) {
+                const recipe = RECIPES[i]!; const x = UI_LAYOUT.craftStartX; const y = UI_LAYOUT.craftStartY + i * UI_LAYOUT.craftRowHeight;""",
+              """    const recipesPerPage = 6;
+              const pageCount = Math.max(1, Math.ceil(RECIPES.length / recipesPerPage));
+              this.craftingPage = Math.min(this.craftingPage, pageCount - 1);
+              const pageStart = this.craftingPage * recipesPerPage;
+              const visibleRecipeCount = Math.min(recipesPerPage, RECIPES.length - pageStart);
+              for (let visibleIndex = 0; visibleIndex < visibleRecipeCount; visibleIndex++) {
+                const recipe = RECIPES[pageStart + visibleIndex]!;
+                const x = UI_LAYOUT.craftStartX;
+                const y = UI_LAYOUT.craftStartY + visibleIndex * UI_LAYOUT.craftRowHeight;""",
+          )
+          replace_once(
+              renderer,
+              """    ctx.fillStyle = '#b6c3b4'; ctx.font = '11px ui-monospace, monospace'; ctx.fillText(overlays.crafting ? 'CRAFTING PANEL OPEN  ·  C CLOSE' : 'INVENTORY OPEN  ·  TAB CLOSE  ·  PRESS C TO CRAFT', 210, 574);""",
+              """    ctx.fillStyle = '#b6c3b4'; ctx.font = '11px ui-monospace, monospace'; ctx.fillText(overlays.crafting ? 'CRAFTING PANEL OPEN  ·  C CLOSE' : 'INVENTORY OPEN  ·  TAB CLOSE  ·  PRESS C TO CRAFT', 210, 574);
+              if (overlays.crafting) {
+                ctx.textAlign = 'left'; ctx.fillStyle = '#e3c889'; ctx.font = '10px ui-monospace, monospace';
+                ctx.fillText(`PAGE ${this.craftingPage + 1}/${pageCount}  ·  [ PREV  ] NEXT`, UI_LAYOUT.craftStartX, 574);
+              }""",
+          )
+
+          # Browse pages with [ and ]. Craft clicks map only to the six visible
+          # rows and are offset by the selected page.
+          replace_once(
+              main,
+              """  if (overlays.crafting && snapshot.leftPressed && snapshot.mouseX >= UI_LAYOUT.craftStartX && snapshot.mouseX <= UI_LAYOUT.craftStartX + UI_LAYOUT.craftWidth) {
+              const index = Math.floor((snapshot.mouseY - UI_LAYOUT.craftStartY) / UI_LAYOUT.craftRowHeight);""",
+              """  if (overlays.crafting && snapshot.leftPressed && snapshot.mouseX >= UI_LAYOUT.craftStartX && snapshot.mouseX <= UI_LAYOUT.craftStartX + UI_LAYOUT.craftWidth && snapshot.mouseY >= UI_LAYOUT.craftStartY && snapshot.mouseY < UI_LAYOUT.craftStartY + 6 * UI_LAYOUT.craftRowHeight) {
+              const index = renderer.craftingPage * 6 + Math.floor((snapshot.mouseY - UI_LAYOUT.craftStartY) / UI_LAYOUT.craftRowHeight);""",
+          )
+          replace_once(
+              main,
+              "  if (snapshot.pressed.has('m')) audio.toggleMute();\n",
+              """  if (snapshot.pressed.has('m')) audio.toggleMute();
+              if (overlays.crafting) {
+                const lastPage = Math.max(0, Math.ceil(RECIPES.length / 6) - 1);
+                if (snapshot.pressed.has('[')) renderer.craftingPage = Math.max(0, renderer.craftingPage - 1);
+                if (snapshot.pressed.has(']')) renderer.craftingPage = Math.min(lastPage, renderer.craftingPage + 1);
+              }
+          """,
+          )
+          print("Shortened inventory help text and added six-row crafting pagination.")
+          PY
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
