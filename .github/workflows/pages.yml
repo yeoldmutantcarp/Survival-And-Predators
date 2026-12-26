@@ -105,6 +105,20 @@ jobs:
             if [ -f "$f" ]; then echo "--- $f"; sed -n '1,260p' "$f"; fi
           done
 
+      - name: Inspect exact renderer sections for final patch
+        run: |
+          echo "=== CAMERA UPDATE ==="
+          sed -n '1030,1055p' project/survival-predators/src/game/render/world3d.ts
+          echo "=== RENDERER HELPERS AND INVENTORY ==="
+          sed -n '1,80p' project/survival-predators/src/game/render/renderer.ts
+          sed -n '283,415p' project/survival-predators/src/game/render/renderer.ts
+          echo "=== GEOMETRY CONSTRUCTION ==="
+          sed -n '250,275p' project/survival-predators/src/game/render/world3d.ts
+          sed -n '510,545p' project/survival-predators/src/game/render/world3d.ts
+          sed -n '670,705p' project/survival-predators/src/game/render/world3d.ts
+          echo "=== HTML ==="
+          sed -n '1,70p' project/survival-predators/index.html
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
