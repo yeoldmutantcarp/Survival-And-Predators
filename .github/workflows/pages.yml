@@ -381,3 +381,4 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+# Source inspection checkpoint complete; gameplay polish follows in the next workflow revision.
