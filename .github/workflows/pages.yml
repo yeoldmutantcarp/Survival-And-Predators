@@ -293,25 +293,28 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
           root = Path("project/survival-predators/src")
-          print("=== TYPESCRIPT SOURCE FILES ===")
-          for p in sorted(root.rglob("*.ts")):
-              print(p.relative_to(root))
-          print("=== WORLD RENDERER: CLASS AND KEY SECTIONS ===")
-          p = root / "game/render/world3d.ts"
-          lines = p.read_text().splitlines()
-          for i, line in enumerate(lines):
-              if re.search(r"^\\s*(export )?(class|interface|type|function) |^\\s{2,}(public |private |protected )?(async )?[a-zA-Z_$][\\w$]*\\s*\\(", line):
-                  print(f"{i+1}: {line[:180]}")
-          print("=== COLLISION / MOVEMENT / ANIMATION REFERENCES ===")
-          patterns = re.compile(r"collid|obstacle|velocity|move|camera|animate|rotation|sway|wave|wind|intersect|raycast|bounding|bounds|sin\\(|cos\\(", re.I)
-          for p in sorted(root.rglob("*.ts")):
-              matches = [(i, line) for i, line in enumerate(p.read_text().splitlines()) if patterns.search(line)]
-              if matches:
-                  print(f"--- {p.relative_to(root)} ({len(matches)} matching lines) ---")
-                  for i, line in matches[:100]:
-                      print(f"{i+1}: {line[:200]}")
+          def dump(path, terms=None, cap=260):
+              p = root / path
+              lines = p.read_text().splitlines()
+              print(f"=== {path} ({len(lines)} lines) ===")
+              if terms is None:
+                  for i, line in enumerate(lines[:cap]): print(f"{i+1}: {line}")
+                  return
+              chosen = set()
+              for i, line in enumerate(lines):
+                  lower = line.lower()
+                  if any(term in lower for term in terms):
+                      chosen.update(range(max(0, i-5), min(len(lines), i+7)))
+              for i in sorted(chosen)[:cap]: print(f"{i+1}: {lines[i]}")
+          print("=== SOURCE FILES ===")
+          for p in sorted(root.rglob("*.ts")): print(p.relative_to(root))
+          dump("game/systems/collision.ts", None, 240)
+          dump("game/world/world.ts", None, 320)
+          dump("game/systems/gameModel.ts", ["collision", "move", "step", "update", "velocity", "position"], 320)
+          dump("game/types.ts", ["position", "entity", "velocity", "radius", "width", "height", "type"], 220)
+          dump("main.ts", ["world.step", "model.step", "camera", "snapshot", "pressed", "player", "input"], 280)
+          dump("game/render/world3d.ts", ["constructor(", "update(", "render(", "camera", "animate", "rotation", "position.y", "new three", "geometry", "texture", "trunk", "tree", "rock", "water", "animal", "enemy", "sun"], 520)
           PY
 
       - name: Set up Node.js
