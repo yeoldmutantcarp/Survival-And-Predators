@@ -932,6 +932,98 @@ jobs:
           print("Removed all obsolete right-drag camera state and listeners.")
           PY
 
+      - name: Add mouse-look fallback when pointer lock is unavailable
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("project/survival-predators/src")
+
+          world_path = root / "game/render/world3d.ts"
+          source = world_path.read_text(encoding="utf-8")
+          field_anchor = "  private cameraDistance = 250;\n"
+          fields = "  private cameraDistance = 250;\n  private lastCameraPointerX = 0;\n  private lastCameraPointerY = 0;\n  private cameraPointerReady = false;\n"
+          if fields not in source:
+              if field_anchor not in source:
+                  raise SystemExit("Could not find camera distance field")
+              source = source.replace(field_anchor, fields, 1)
+
+          start = source.index("  private readonly onCameraPointerDown =")
+          end = source.index("  private setOrbitCamera", start)
+          handlers = """  private readonly onCameraPointerDown = (event: PointerEvent): void => {
+              if (event.button !== 0 || this.overlayCanvas.dataset.scene !== 'playing' || this.overlayCanvas.dataset.overlay !== 'none') return;
+              this.lastCameraPointerX = event.clientX;
+              this.lastCameraPointerY = event.clientY;
+              this.cameraPointerReady = true;
+              if (document.pointerLockElement !== this.overlayCanvas) {
+                try {
+                  void this.overlayCanvas.requestPointerLock().catch(() => {
+                    // Keep using relative mouse movement if pointer lock is denied.
+                  });
+                } catch {
+                  // Pointer lock may be unavailable in an embedded browser.
+                }
+              }
+            };
+
+            private readonly onCameraPointerMove = (event: PointerEvent): void => {
+              if (this.overlayCanvas.dataset.scene !== 'playing' || this.overlayCanvas.dataset.overlay !== 'none') return;
+              let dx = 0;
+              let dy = 0;
+              if (document.pointerLockElement === this.overlayCanvas) {
+                dx = event.movementX;
+                dy = event.movementY;
+                this.cameraPointerReady = false;
+              } else {
+                if (!this.cameraPointerReady) {
+                  this.lastCameraPointerX = event.clientX;
+                  this.lastCameraPointerY = event.clientY;
+                  this.cameraPointerReady = true;
+                  return;
+                }
+                dx = event.clientX - this.lastCameraPointerX;
+                dy = event.clientY - this.lastCameraPointerY;
+                this.lastCameraPointerX = event.clientX;
+                this.lastCameraPointerY = event.clientY;
+              }
+              this.cameraAzimuth += dx * 0.0025;
+              this.cameraElevation = clamp(this.cameraElevation + dy * 0.0021, 0.14, 1.08);
+            };
+
+            private readonly onCameraWheel = (event: WheelEvent): void => {
+              if (this.overlayCanvas.dataset.scene !== 'playing' || this.overlayCanvas.dataset.overlay !== 'none') return;
+              this.cameraDistance = clamp(this.cameraDistance + event.deltaY * 0.32, 135, 420);
+              event.preventDefault();
+            };
+
+          """
+          source = source[:start] + handlers + source[end:]
+          world_path.write_text(source, encoding="utf-8")
+          print("Added pointer-lock and mouse-delta camera control.")
+
+          input_path = root / "game/input/inputManager.ts"
+          input_source = input_path.read_text(encoding="utf-8")
+          old_pointer = "  private updatePointerPosition(event: PointerEvent): void {\n    if (document.pointerLockElement === this.target) {\n      this.mouseX = TUNING.logicalWidth / 2;\n      this.mouseY = TUNING.logicalHeight / 2;\n      return;\n    }\n    const rect = this.target.getBoundingClientRect();"
+          new_pointer = "  private updatePointerPosition(event: PointerEvent): void {\n    if (document.pointerLockElement === this.target || (this.target.dataset.scene === 'playing' && this.target.dataset.overlay === 'none')) {\n      this.mouseX = TUNING.logicalWidth / 2;\n      this.mouseY = TUNING.logicalHeight / 2;\n      return;\n    }\n    const rect = this.target.getBoundingClientRect();"
+          if old_pointer not in input_source:
+              if new_pointer not in input_source:
+                  raise SystemExit("Could not find pointer-position handler")
+          else:
+              input_source = input_source.replace(old_pointer, new_pointer, 1)
+          input_path.write_text(input_source, encoding="utf-8")
+          print("Kept aim at screen centre during captured and fallback mouse look.")
+
+          main_path = root / "main.ts"
+          main_source = main_path.read_text(encoding="utf-8")
+          old_cursor = "  const hideCursor = state === 'playing' && !panelOpen && document.pointerLockElement === canvas && document.hasFocus() && !document.hidden;"
+          new_cursor = "  const hideCursor = state === 'playing' && !panelOpen && document.hasFocus() && !document.hidden;"
+          if old_cursor in main_source:
+              main_source = main_source.replace(old_cursor, new_cursor, 1)
+          elif new_cursor not in main_source:
+              raise SystemExit("Could not find cursor visibility expression")
+          main_path.write_text(main_source, encoding="utf-8")
+          print("Preserved hidden cursor whenever gameplay is active.")
+          PY
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
